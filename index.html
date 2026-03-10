@@ -1,0 +1,1018 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>TG Music</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@400;600;700;900&family=Golos+Text:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #080810;
+  --s1: #10101e;
+  --s2: #181828;
+  --s3: #222235;
+  --s4: #2e2e48;
+  --a1: #6c63ff;
+  --a2: #b06cff;
+  --a3: #ff6cdc;
+  --ag: linear-gradient(135deg,var(--a1),var(--a2));
+  --ag3: linear-gradient(135deg,var(--a1),var(--a3));
+  --glow: rgba(108,99,255,.28);
+  --tx: #f2f0ff;
+  --t2: #9b94cc;
+  --t3: #5a5480;
+  --ok: #4ade80;
+  --r: 14px;
+  --rs: 10px;
+  --ease: cubic-bezier(.4,0,.2,1);
+}
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{background:var(--bg);color:var(--tx);font-family:'Golos Text',sans-serif;height:100%;overflow:hidden;user-select:none}
+#app{display:flex;flex-direction:column;height:100dvh;position:relative;overflow:hidden}
+
+/* ── Ambient ── */
+#amb{position:fixed;inset:0;z-index:0;pointer-events:none;opacity:.07}
+#amb canvas{width:100%;height:100%}
+
+/* ── Pages ── */
+.page{display:none;flex-direction:column;flex:1;overflow:hidden;position:relative;z-index:1}
+.page.active{display:flex}
+
+/* ── Header ── */
+.hdr{display:flex;align-items:center;justify-content:space-between;padding:14px 18px 10px;flex-shrink:0}
+.hdr-title{font-family:'Unbounded',sans-serif;font-size:18px;font-weight:900;background:var(--ag3);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+.hdr-sub{font-size:11px;color:var(--t3);margin-top:1px}
+.hdr-actions{display:flex;gap:8px}
+
+/* ── Icon buttons ── */
+.ib{width:36px;height:36px;border-radius:50%;background:var(--s2);border:1px solid rgba(255,255,255,.07);display:flex;align-items:center;justify-content:center;cursor:pointer;transition:.18s var(--ease);color:var(--t2);flex-shrink:0}
+.ib:active{transform:scale(.87)}
+.ib svg{width:16px;height:16px}
+.ib.accent{background:var(--a1);color:#fff;border-color:transparent;box-shadow:0 4px 14px var(--glow)}
+
+/* ── Tabs ── */
+.tabs{display:flex;gap:2px;padding:0 18px 10px;flex-shrink:0}
+.tab{flex:1;padding:8px 4px;text-align:center;font-size:12px;font-weight:600;border-radius:var(--rs);color:var(--t3);cursor:pointer;transition:.18s var(--ease)}
+.tab.active{background:var(--s2);color:var(--tx)}
+
+/* ── Search ── */
+.srch{padding:0 18px 10px;position:relative;flex-shrink:0}
+.srch svg{position:absolute;left:30px;top:50%;transform:translateY(-50%);color:var(--t3);pointer-events:none;width:15px;height:15px}
+.srch input{width:100%;background:var(--s2);border:1px solid rgba(255,255,255,.06);border-radius:var(--rs);padding:9px 14px 9px 36px;color:var(--tx);font-size:13px;font-family:inherit;outline:none;transition:.18s var(--ease)}
+.srch input:focus{border-color:var(--a1);box-shadow:0 0 0 3px var(--glow)}
+
+/* ── Scrollable content ── */
+.scroll{flex:1;overflow-y:auto;scroll-behavior:smooth}
+.scroll::-webkit-scrollbar{width:2px}
+.scroll::-webkit-scrollbar-thumb{background:var(--s3);border-radius:2px}
+
+/* ── Section label ── */
+.slbl{font-family:'Unbounded',sans-serif;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.12em;color:var(--t3);padding:10px 18px 6px}
+
+/* ── Track item ── */
+.ti{display:flex;align-items:center;gap:11px;padding:9px 10px 9px 14px;border-radius:var(--r);cursor:pointer;transition:.15s var(--ease);position:relative;overflow:hidden}
+.ti:active{transform:scale(.98)}
+.ti.playing{background:var(--s2)}
+.ti.playing::before{content:'';position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--ag);border-radius:0 2px 2px 0}
+
+.ta{width:44px;height:44px;border-radius:10px;background:var(--s3);display:flex;align-items:center;justify-content:center;flex-shrink:0;font-size:18px;position:relative;overflow:hidden}
+.ta.p{background:var(--ag)}
+.ta.p::after{content:'';position:absolute;inset:0;background:inherit;animation:pa 2.2s ease-in-out infinite;border-radius:10px}
+@keyframes pa{0%,100%{opacity:0;transform:scale(1)}50%{opacity:.5;transform:scale(1.2)}}
+
+.ti-info{flex:1;min-width:0}
+.ti-name{font-size:13px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ti.playing .ti-name{color:var(--a2)}
+.ti-artist{font-size:11px;color:var(--t3);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ti-dur{font-size:11px;color:var(--t3);flex-shrink:0}
+
+/* ── Like button in list ── */
+.like-btn{width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;cursor:pointer;transition:.15s var(--ease);color:var(--t3);background:none;border:none;flex-shrink:0}
+.like-btn:active{transform:scale(.8)}
+.like-btn.liked{color:#f472b6}
+.like-btn svg{width:16px;height:16px}
+
+.ti-more{width:28px;height:28px;display:flex;align-items:center;justify-content:center;border-radius:6px;color:var(--t3);opacity:0;transition:.15s;flex-shrink:0}
+.ti:hover .ti-more{opacity:1}
+
+/* ── Mini bars ── */
+.mbars{display:flex;align-items:flex-end;gap:2px;height:18px}
+.mb{width:3px;background:#fff;border-radius:2px;animation:bd .8s ease-in-out infinite alternate}
+.mb:nth-child(1){height:55%;animation-delay:0s}
+.mb:nth-child(2){height:100%;animation-delay:.14s}
+.mb:nth-child(3){height:35%;animation-delay:.28s}
+.mb:nth-child(4){height:75%;animation-delay:.07s}
+@keyframes bd{from{transform:scaleY(.25)}to{transform:scaleY(1)}}
+
+/* ── Artist card ── */
+.artist-card{display:flex;align-items:center;gap:14px;padding:12px 18px;cursor:pointer;transition:.15s var(--ease)}
+.artist-card:active{transform:scale(.98)}
+.artist-avatar{width:56px;height:56px;border-radius:50%;background:var(--s3);display:flex;align-items:center;justify-content:center;font-size:22px;flex-shrink:0;position:relative}
+.artist-avatar::after{content:attr(data-count);position:absolute;bottom:-2px;right:-2px;width:20px;height:20px;background:var(--a1);border-radius:50%;font-size:9px;font-weight:700;display:flex;align-items:center;justify-content:center;border:2px solid var(--bg)}
+.artist-info{flex:1;min-width:0}
+.artist-name{font-size:14px;font-weight:600}
+.artist-meta{font-size:11px;color:var(--t3);margin-top:2px}
+.artist-plays{font-size:11px;color:var(--a2)}
+
+/* ── Now Playing bar ── */
+#npb{flex-shrink:0;padding:0 10px 10px;z-index:10;background:linear-gradient(0deg,var(--bg) 80%,transparent)}
+.npc{background:var(--s1);border:1px solid rgba(255,255,255,.07);border-radius:var(--r);padding:10px 14px;cursor:pointer;position:relative;overflow:hidden}
+.npc::before{content:'';position:absolute;inset:0;background:linear-gradient(135deg,rgba(108,99,255,.12),transparent);pointer-events:none}
+.npc:active{transform:scale(.99)}
+.npc-row{display:flex;align-items:center;gap:11px;position:relative;z-index:1}
+.npc-art{width:40px;height:40px;border-radius:9px;background:var(--ag);flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:17px}
+.npc-info{flex:1;min-width:0}
+.npc-title{font-size:13px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.npc-artist{font-size:11px;color:var(--t3)}
+.npc-ctrls{display:flex;gap:2px;align-items:center}
+.npc-btn{width:32px;height:32px;border-radius:50%;border:none;background:none;color:var(--t2);display:flex;align-items:center;justify-content:center;cursor:pointer;transition:.15s var(--ease)}
+.npc-btn:active{transform:scale(.82)}
+.npc-btn.pr{background:var(--a1);color:#fff;box-shadow:0 3px 12px var(--glow)}
+.npc-btn svg{width:17px;height:17px}
+.npc-prog{margin-top:7px;position:relative;z-index:1}
+.npc-bar{height:2px;background:var(--s3);border-radius:1px;overflow:hidden}
+.npc-fill{height:100%;background:var(--ag);width:0%;transition:width .5s linear;border-radius:1px}
+
+/* ── Full Player Screen ── */
+#ps{position:fixed;inset:0;z-index:100;background:var(--bg);display:flex;flex-direction:column;transform:translateY(100%);transition:transform .4s var(--ease);overflow:hidden}
+#ps.open{transform:translateY(0)}
+
+.ps-drag{width:36px;height:4px;background:var(--s3);border-radius:2px;margin:10px auto 0;flex-shrink:0}
+.ps-hdr{display:flex;align-items:center;justify-content:space-between;padding:10px 18px;flex-shrink:0}
+.ps-label{font-family:'Unbounded',sans-serif;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.1em;color:var(--t3)}
+
+/* Artwork area */
+.ps-art-zone{flex:1;display:flex;align-items:center;justify-content:center;padding:0 32px;min-height:0;position:relative}
+.ps-art{width:min(260px,68vw);aspect-ratio:1;border-radius:22px;background:var(--ag);display:flex;align-items:center;justify-content:center;font-size:72px;box-shadow:0 28px 70px rgba(108,99,255,.45);position:relative;z-index:1;transition:.3s ease}
+.ps-art.pl{animation:fl 4s ease-in-out infinite}
+@keyframes fl{0%,100%{transform:translateY(0) scale(1)}50%{transform:translateY(-8px) scale(1.02)}}
+
+/* Equalizer canvas */
+#eq-canvas{position:absolute;bottom:0;left:50%;transform:translateX(-50%);width:min(260px,68vw);height:80px;z-index:0;opacity:.55;pointer-events:none}
+
+.ps-info{padding:20px 22px 12px;flex-shrink:0}
+.ps-title{font-family:'Unbounded',sans-serif;font-size:19px;font-weight:900;line-height:1.2;margin-bottom:4px}
+.ps-artist{font-size:13px;color:var(--t2)}
+.ps-badges{display:flex;gap:6px;margin-top:7px;align-items:center}
+.ps-src{font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.07em;padding:2px 8px;border-radius:20px}
+.ps-src.tg{background:rgba(41,182,246,.15);color:#29b6f6}
+.ps-src.vk{background:rgba(71,118,228,.15);color:#4776e4}
+.ps-src.ym{background:rgba(255,204,0,.15);color:#ffcc00}
+.ps-like-big{background:none;border:none;cursor:pointer;color:var(--t3);transition:.18s var(--ease);padding:2px}
+.ps-like-big:active{transform:scale(.8)}
+.ps-like-big.liked{color:#f472b6}
+.ps-like-big svg{width:22px;height:22px}
+
+.ps-seek-wrap{padding:0 22px;flex-shrink:0}
+.ps-seek{width:100%;-webkit-appearance:none;appearance:none;height:4px;background:var(--s3);border-radius:2px;outline:none;cursor:pointer}
+.ps-seek::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;border-radius:50%;background:var(--tx);box-shadow:0 2px 8px rgba(0,0,0,.5);cursor:pointer}
+.ps-time{display:flex;justify-content:space-between;font-size:11px;color:var(--t3);margin-top:5px}
+
+.ps-ctrls{display:flex;align-items:center;justify-content:center;gap:18px;padding:18px 22px;flex-shrink:0}
+.ps-c{background:none;border:none;display:flex;align-items:center;justify-content:center;cursor:pointer;transition:.15s var(--ease);color:var(--t2);border-radius:50%}
+.ps-c:active{transform:scale(.82)}
+.ps-c.sm{width:42px;height:42px}
+.ps-c.sm svg{width:22px;height:22px}
+.ps-c.main{width:62px;height:62px;background:var(--a1);color:#fff;box-shadow:0 8px 28px var(--glow)}
+.ps-c.main svg{width:26px;height:26px}
+.ps-c.main:active{transform:scale(.9)}
+.ps-c.on{color:var(--a2)}
+
+.ps-extras{display:flex;align-items:center;justify-content:space-around;padding:4px 22px 18px;flex-shrink:0}
+.ps-ex{display:flex;flex-direction:column;align-items:center;gap:4px;background:none;border:none;cursor:pointer;color:var(--t3);font-size:10px;font-family:'Golos Text',sans-serif;transition:.15s var(--ease)}
+.ps-ex svg{width:20px;height:20px}
+.ps-ex:active{transform:scale(.88)}
+.ps-ex.on{color:var(--a2)}
+
+/* ── Artist Detail screen ── */
+#artist-screen{position:fixed;inset:0;z-index:50;background:var(--bg);display:flex;flex-direction:column;transform:translateX(100%);transition:transform .35s var(--ease)}
+#artist-screen.open{transform:translateX(0)}
+.as-hdr{display:flex;align-items:center;gap:14px;padding:16px 18px}
+.as-art{width:64px;height:64px;border-radius:50%;background:var(--ag);display:flex;align-items:center;justify-content:center;font-size:26px;flex-shrink:0;box-shadow:0 8px 24px var(--glow)}
+.as-name{font-family:'Unbounded',sans-serif;font-size:18px;font-weight:900}
+.as-meta{font-size:12px;color:var(--t3);margin-top:3px}
+.as-play-all{margin:0 18px 12px;background:var(--ag);border:none;border-radius:var(--r);padding:13px;display:flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;font-size:14px;font-weight:600;color:#fff;font-family:'Golos Text',sans-serif;box-shadow:0 6px 22px var(--glow);transition:.15s var(--ease)}
+.as-play-all:active{transform:scale(.97)}
+
+/* ── Context Menu ── */
+#cto{position:fixed;inset:0;z-index:199;background:rgba(0,0,0,.6);display:none;backdrop-filter:blur(4px)}
+#cto.open{display:block}
+#ctm{position:fixed;bottom:0;left:0;right:0;z-index:200;background:var(--s1);border-radius:20px 20px 0 0;border-top:1px solid rgba(255,255,255,.08);padding:6px 0 20px;transform:translateY(100%);transition:transform .3s var(--ease)}
+#ctm.open{transform:translateY(0)}
+.ct-drag{width:36px;height:4px;background:var(--s3);border-radius:2px;margin:8px auto 10px}
+.ct-ti{padding:8px 18px 12px;display:flex;gap:12px;align-items:center}
+.ct-art{width:42px;height:42px;border-radius:10px;background:var(--ag);display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0}
+.ct-item{display:flex;align-items:center;gap:14px;padding:13px 18px;font-size:14px;cursor:pointer;transition:.12s var(--ease)}
+.ct-item:active{background:var(--s2)}
+.ct-item svg{width:19px;height:19px;color:var(--t3)}
+.ct-item.danger{color:#f87171}
+.ct-item.danger svg{color:#f87171}
+.ct-div{height:1px;background:rgba(255,255,255,.05);margin:4px 0}
+
+/* ── Stats ── */
+.stats-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin:0 18px 18px}
+.scard{background:var(--s2);border:1px solid rgba(255,255,255,.06);border-radius:var(--r);padding:14px 12px}
+.snum{font-family:'Unbounded',sans-serif;font-size:22px;font-weight:900;background:var(--ag3);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+.slabel{font-size:10px;color:var(--t3);margin-top:2px}
+.abar{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid rgba(255,255,255,.04)}
+.abar:last-child{border:none}
+.arank{font-family:'Unbounded',sans-serif;font-size:12px;font-weight:900;color:var(--t3);width:22px;text-align:center}
+.abar-inner{flex:1;min-width:0}
+.abar-name{font-size:12px;font-weight:500}
+.abar-bg{height:3px;background:var(--s3);border-radius:2px;margin-top:4px;overflow:hidden}
+.abar-fill{height:100%;background:var(--ag);border-radius:2px}
+.abar-count{font-size:11px;color:var(--a2);font-weight:600;flex-shrink:0}
+
+/* ── Bottom nav ── */
+#bnav{display:flex;background:var(--s1);border-top:1px solid rgba(255,255,255,.05);flex-shrink:0;z-index:10;padding-bottom:env(safe-area-inset-bottom)}
+.ni{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;padding:9px 0;cursor:pointer;transition:.15s var(--ease);color:var(--t3);border:none;background:none;font-size:10px;font-family:'Golos Text',sans-serif;position:relative}
+.ni:active{transform:scale(.88)}
+.ni.active{color:var(--a2)}
+.ni svg{width:21px;height:21px}
+.ni::after{content:'';width:4px;height:4px;border-radius:50%;background:var(--a2);position:absolute;bottom:5px;opacity:0;transition:.15s var(--ease)}
+.ni.active::after{opacity:1}
+
+/* ── Toast ── */
+#toast{position:fixed;bottom:88px;left:50%;transform:translateX(-50%) translateY(16px);background:var(--s3);color:var(--tx);padding:9px 18px;border-radius:22px;font-size:12px;white-space:nowrap;opacity:0;transition:.28s ease;z-index:300;pointer-events:none;border:1px solid rgba(255,255,255,.08)}
+#toast.on{opacity:1;transform:translateX(-50%) translateY(0)}
+
+/* ── Empty / skeleton ── */
+.empty{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:50px 24px;color:var(--t3);text-align:center}
+.empty .ico{font-size:44px}
+.empty p{font-size:13px;line-height:1.5;color:var(--t2)}
+.empty strong{color:var(--tx)}
+.sk{background:linear-gradient(90deg,var(--s2) 25%,var(--s3) 50%,var(--s2) 75%);background-size:200% 100%;animation:sh 1.4s infinite;border-radius:8px}
+@keyframes sh{0%{background-position:200% 0}100%{background-position:-200% 0}}
+
+.hidden{display:none!important}
+</style>
+</head>
+<body>
+<div id="app">
+<canvas id="amb"></canvas>
+
+<!-- ══ HOME PAGE ══════════════════════════════════════════════════════════ -->
+<div class="page active" id="pg-home">
+  <div class="hdr">
+    <div>
+      <div class="hdr-title">TG Music</div>
+      <div class="hdr-sub" id="lib-sub">Загрузка…</div>
+    </div>
+    <div class="hdr-actions">
+      <button class="ib" onclick="shuffleAll()" title="Shuffle">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M16 3h5v5M4 20l16-16M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg>
+      </button>
+      <button class="ib" onclick="goPage('pg-sync')">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 4v6h-6M1 20v-6h6"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+      </button>
+    </div>
+  </div>
+
+  <div class="tabs">
+    <div class="tab active" id="tab-all"    onclick="switchTab('all')">Все</div>
+    <div class="tab"        id="tab-liked"  onclick="switchTab('liked')">❤️ Лайки</div>
+    <div class="tab"        id="tab-art"    onclick="switchTab('artists')">Исполнители</div>
+  </div>
+
+  <div class="srch" id="search-wrap">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg>
+    <input id="srch-inp" placeholder="Поиск треков…" oninput="onSearch(this.value)">
+  </div>
+
+  <div class="scroll" id="home-scroll">
+    <div id="tracks-cont"></div>
+  </div>
+
+  <div id="npb" class="hidden">
+    <div class="npc" onclick="openPS()">
+      <div class="npc-row">
+        <div class="npc-art" id="npc-art">🎵</div>
+        <div class="npc-info">
+          <div class="npc-title" id="npc-title">—</div>
+          <div class="npc-artist" id="npc-art-txt">—</div>
+        </div>
+        <div class="npc-ctrls">
+          <button class="npc-btn" onclick="e(event);prevT()"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 6h2v12H6zm3.5 6 8.5 6V6z"/></svg></button>
+          <button class="npc-btn pr" id="npc-pbtn" onclick="e(event);togglePlay()"><svg id="npc-pico" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg></button>
+          <button class="npc-btn" onclick="e(event);nextT()"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 18l8.5-6L6 6v12zm2.5-6 8.5 6V6z"/></svg></button>
+        </div>
+      </div>
+      <div class="npc-prog"><div class="npc-bar"><div class="npc-fill" id="npc-fill"></div></div></div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ RECS PAGE ══════════════════════════════════════════════════════════ -->
+<div class="page" id="pg-recs">
+  <div class="hdr">
+    <div><div class="hdr-title">Для тебя</div><div class="hdr-sub">На основе твоей музыки</div></div>
+    <button class="ib" onclick="loadRecs()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 4v6h-6M1 20v-6h6"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg></button>
+  </div>
+  <div class="scroll" id="recs-cont"></div>
+</div>
+
+<!-- ══ STATS PAGE ══════════════════════════════════════════════════════════ -->
+<div class="page" id="pg-stats">
+  <div class="hdr"><div><div class="hdr-title">Статистика</div><div class="hdr-sub">Твой музыкальный вкус</div></div></div>
+  <div class="scroll" id="stats-cont"></div>
+</div>
+
+<!-- ══ SYNC PAGE ══════════════════════════════════════════════════════════ -->
+<div class="page" id="pg-sync">
+  <div class="hdr"><div><div class="hdr-title">Импорт</div><div class="hdr-sub">Синхронизация источников</div></div></div>
+  <div class="scroll" style="padding:0 18px 16px">
+    <div style="background:rgba(108,99,255,.1);border:1px solid rgba(108,99,255,.2);border-radius:var(--r);padding:14px 16px;font-size:13px;color:var(--t2);line-height:1.55;margin-bottom:14px">
+      <strong style="color:var(--a2)">🔒 Как хранятся твои треки</strong><br><br>
+      Когда ты отправляешь аудиофайл боту, Telegram сохраняет его в твоём аккаунте (как обычное сообщение). На нашем сервере записывается только <strong style="color:var(--tx)">file_id</strong> — короткий идентификатор. Когда ты нажимаешь «Play», сервер запрашивает у Telegram ссылку по этому ID и стримит файл тебе напрямую. <strong style="color:var(--tx)">Ни один аудиофайл не хранится на нашем диске.</strong>
+    </div>
+    <div style="background:var(--s2);border:1px solid rgba(255,255,255,.06);border-radius:var(--r);padding:18px;margin-bottom:12px;display:flex;align-items:center;gap:14px;cursor:pointer" onclick="showToast('Отправь аудиофайл боту — он появится здесь!')">
+      <div style="width:46px;height:46px;border-radius:12px;background:linear-gradient(135deg,#2ea6d9,#0099cc);display:flex;align-items:center;justify-content:center;font-size:22px;flex-shrink:0">✈️</div>
+      <div><div style="font-size:14px;font-weight:600">Telegram Bot</div><div style="font-size:12px;color:var(--t3);margin-top:3px">Отправь аудиофайл прямо боту</div></div>
+      <div style="font-size:10px;font-weight:700;text-transform:uppercase;padding:3px 8px;border-radius:20px;background:rgba(74,222,128,.15);color:#4ade80;flex-shrink:0">Активно</div>
+    </div>
+    <div style="background:var(--s2);border:1px solid rgba(255,255,255,.06);border-radius:var(--r);padding:18px;margin-bottom:12px;display:flex;align-items:center;gap:14px;cursor:pointer" onclick="showToast('Используй команду /sync в боте!')">
+      <div style="width:46px;height:46px;border-radius:12px;background:linear-gradient(135deg,#2787f5,#4b6cb7);display:flex;align-items:center;justify-content:center;font-size:22px;flex-shrink:0">🟦</div>
+      <div><div style="font-size:14px;font-weight:600">ВКонтакте</div><div style="font-size:12px;color:var(--t3);margin-top:3px">Скачай треки из ВК и отправь боту</div></div>
+      <div style="font-size:10px;font-weight:700;text-transform:uppercase;padding:3px 8px;border-radius:20px;background:rgba(108,99,255,.15);color:var(--a2);flex-shrink:0">Гайд</div>
+    </div>
+    <div style="background:var(--s2);border:1px solid rgba(255,255,255,.06);border-radius:var(--r);padding:18px;margin-bottom:12px;display:flex;align-items:center;gap:14px;cursor:pointer" onclick="openYandex()">
+      <div style="width:46px;height:46px;border-radius:12px;background:linear-gradient(135deg,#ffcc00,#ff6600);display:flex;align-items:center;justify-content:center;font-size:22px;flex-shrink:0">🎵</div>
+      <div><div style="font-size:14px;font-weight:600">Яндекс Музыка</div><div style="font-size:12px;color:var(--t3);margin-top:3px">Импорт через токен аккаунта</div></div>
+      <div style="font-size:10px;font-weight:700;text-transform:uppercase;padding:3px 8px;border-radius:20px;background:rgba(108,99,255,.15);color:var(--a2);flex-shrink:0" id="ym-badge">Настроить</div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ FULL PLAYER SCREEN ══════════════════════════════════════════════════ -->
+<div id="ps">
+  <div class="ps-drag"></div>
+  <div class="ps-hdr">
+    <button class="ib" onclick="closePS()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M19 9l-7 7-7-7"/></svg></button>
+    <div class="ps-label">Сейчас играет</div>
+    <button class="ib" onclick="openCtxCur()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/></svg></button>
+  </div>
+
+  <div class="ps-art-zone">
+    <canvas id="eq-canvas"></canvas>
+    <div class="ps-art" id="ps-art">🎵</div>
+  </div>
+
+  <div class="ps-info">
+    <div class="ps-title" id="ps-title">Нет трека</div>
+    <div class="ps-artist" id="ps-artist">—</div>
+    <div class="ps-badges">
+      <div id="ps-src-badge"></div>
+      <button class="ps-like-big" id="ps-like-btn" onclick="toggleLikeCur()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
+      </button>
+    </div>
+  </div>
+
+  <div class="ps-seek-wrap">
+    <input type="range" class="ps-seek" id="ps-seek" value="0" min="0" max="100" step="0.1"
+      oninput="seekIn(this.value)" onchange="seekCh(this.value)">
+    <div class="ps-time"><span id="ps-cur">0:00</span><span id="ps-dur">0:00</span></div>
+  </div>
+
+  <div class="ps-ctrls">
+    <button class="ps-c sm" id="ps-shuf" onclick="toggleShuffle()">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 3h5v5M4 20l16-16M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg>
+    </button>
+    <button class="ps-c sm" onclick="prevT()">
+      <svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 6h2v12H6zm3.5 6 8.5 6V6z"/></svg>
+    </button>
+    <button class="ps-c main" id="ps-pbtn" onclick="togglePlay()">
+      <svg id="ps-pico" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+    </button>
+    <button class="ps-c sm" onclick="nextT()">
+      <svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 18l8.5-6L6 6v12zm2.5-6 8.5 6V6z"/></svg>
+    </button>
+    <button class="ps-c sm" id="ps-rep" onclick="toggleRepeat()">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 2l4 4-4 4"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>
+    </button>
+  </div>
+
+  <div class="ps-extras">
+    <button class="ps-ex" id="ps-eq-btn" onclick="toggleEQ()">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
+      EQ
+    </button>
+    <button class="ps-ex" id="ps-spd" onclick="cycleSpeed()">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>
+      <span id="ps-spd-lbl">1×</span>
+    </button>
+    <button class="ps-ex" onclick="shareT()">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
+      Поделиться
+    </button>
+    <button class="ps-ex" onclick="openCtxCur()">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/></svg>
+      Ещё
+    </button>
+  </div>
+</div>
+
+<!-- ══ ARTIST SCREEN ════════════════════════════════════════════════════════ -->
+<div id="artist-screen">
+  <div class="as-hdr">
+    <button class="ib" onclick="closeArtist()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 12H5M12 5l-7 7 7 7"/></svg></button>
+    <div class="as-art" id="as-art">🎵</div>
+    <div>
+      <div class="as-name" id="as-name"></div>
+      <div class="as-meta" id="as-meta"></div>
+    </div>
+  </div>
+  <button class="as-play-all" onclick="playArtistAll()">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+    Слушать всё подряд
+  </button>
+  <div class="scroll" id="as-tracks"></div>
+</div>
+
+<!-- ══ CONTEXT MENU ══════════════════════════════════════════════════════════ -->
+<div id="cto" onclick="closeCtx()"></div>
+<div id="ctm">
+  <div class="ct-drag"></div>
+  <div class="ct-ti">
+    <div class="ct-art">🎵</div>
+    <div>
+      <div id="ct-title" style="font-size:13px;font-weight:500"></div>
+      <div id="ct-artist" style="font-size:11px;color:var(--t3)"></div>
+    </div>
+  </div>
+  <div class="ct-div"></div>
+  <div class="ct-item" onclick="ctPlay()"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>Играть</div>
+  <div class="ct-item" onclick="ctLike()"><svg id="ct-like-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg><span id="ct-like-lbl">Лайк</span></div>
+  <div class="ct-item" onclick="ctArtist()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>Треки исполнителя</div>
+  <div class="ct-item" onclick="ctShare()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>Поделиться</div>
+  <div class="ct-div"></div>
+  <div class="ct-item danger" onclick="ctDelete()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>Удалить трек</div>
+</div>
+
+<!-- ══ BOTTOM NAV ════════════════════════════════════════════════════════════ -->
+<div id="bnav">
+  <button class="ni active" id="ni-home" onclick="goPage('pg-home')">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>Музыка
+  </button>
+  <button class="ni" id="ni-recs" onclick="goPage('pg-recs')">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>Для тебя
+  </button>
+  <button class="ni" id="ni-stats" onclick="goPage('pg-stats')">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>Статистика
+  </button>
+  <button class="ni" id="ni-sync" onclick="goPage('pg-sync')">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 4v6h-6M1 20v-6h6"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>Импорт
+  </button>
+</div>
+
+<div id="toast"></div>
+</div>
+<audio id="aud" preload="metadata"></audio>
+
+<script>
+// ─── Init TG ──────────────────────────────────────────────────────────────────
+const tg = window.Telegram?.WebApp;
+tg?.ready(); tg?.expand();
+tg?.setHeaderColor?.('#080810');
+tg?.setBackgroundColor?.('#080810');
+
+const API = '';
+let UID = tg?.initDataUnsafe?.user?.id || new URLSearchParams(location.search).get('user_id') || null;
+
+// ─── State ────────────────────────────────────────────────────────────────────
+let tracks = [], queue = [], curIdx = -1;
+let playing = false, shuffle = false, repeat = 0, speed = 1;
+let seekDrag = false, ctxTrackId = null;
+let currentTab = 'all';
+let artistTracks = [], curArtist = null;
+
+// Web Audio
+let audioCtx = null, analyser = null, sourceNode = null, eqEnabled = false;
+const aud = document.getElementById('aud');
+const SPEEDS = [1, 1.25, 1.5, 2, 0.75];
+
+// ─── Boot ─────────────────────────────────────────────────────────────────────
+async function boot() {
+  startAmbient();
+  if (!UID) {
+    document.getElementById('tracks-cont').innerHTML = `<div class="empty"><div class="ico">🤖</div><p>Открой плеер через <strong>Telegram бота</strong></p></div>`;
+    return;
+  }
+  await loadTracks();
+}
+
+// ─── Load tracks ──────────────────────────────────────────────────────────────
+async function loadTracks(search='') {
+  try {
+    const url = `/api/tracks?user_id=${UID}&limit=500${search?'&search='+encodeURIComponent(search):''}`;
+    const d = await (await fetch(url)).json();
+    tracks = d.tracks||[];
+    queue  = [...tracks];
+    renderTrackList(tracks, 'tracks-cont');
+    document.getElementById('lib-sub').textContent = `${d.total} треков в библиотеке`;
+  } catch {
+    document.getElementById('tracks-cont').innerHTML = `<div class="empty"><div class="ico">⚠️</div><p>Ошибка загрузки</p></div>`;
+  }
+}
+
+async function loadLiked() {
+  try {
+    const d = await (await fetch(`/api/liked?user_id=${UID}`)).json();
+    renderTrackList(d.tracks||[], 'tracks-cont', true);
+  } catch { document.getElementById('tracks-cont').innerHTML = `<div class="empty"><div class="ico">⚠️</div><p>Ошибка</p></div>`; }
+}
+
+async function loadArtists() {
+  try {
+    const list = await (await fetch(`/api/artists?user_id=${UID}`)).json();
+    if (!list.length) {
+      document.getElementById('tracks-cont').innerHTML = `<div class="empty"><div class="ico">🎤</div><p>Исполнители появятся после добавления треков</p></div>`;
+      return;
+    }
+    document.getElementById('tracks-cont').innerHTML = list.map(a => `
+      <div class="artist-card" onclick="openArtist('${esc(a.artist)}')">
+        <div class="artist-avatar" data-count="${a.track_count}">${getEmoji(a.artist)}</div>
+        <div class="artist-info">
+          <div class="artist-name">${esc(a.artist)}</div>
+          <div class="artist-meta">${a.track_count} трек${plural(a.track_count)} · ${fmtDur(a.total_duration)}</div>
+        </div>
+        <div class="artist-plays" style="font-size:11px;flex-shrink:0">${a.plays>0?a.plays+'×':''}</div>
+      </div>`).join('');
+  } catch { }
+}
+
+function renderTrackList(list, containerId, isLiked=false) {
+  const el = document.getElementById(containerId);
+  if (!list.length) {
+    const msgs = { true: ['❤️','Пока нет лайкнутых треков','Нажми ❤️ у любого трека'], false: ['🎵','Библиотека пуста','Отправь аудиофайл боту'] };
+    const [ico,t,s] = msgs[isLiked] || msgs[false];
+    el.innerHTML = `<div class="empty"><div class="ico">${ico}</div><p><strong>${t}</strong><br>${s}</p></div>`;
+    return;
+  }
+  el.innerHTML = list.map((t,i) => `
+    <div class="ti ${curIdx!==-1&&queue[curIdx]?.id===t.id?'playing':''}" id="ti-${t.id}" onclick="playAt(${i},${isLiked?'1':'0'})" oncontextmenu="ev.preventDefault&&ev.preventDefault();openCtx(${t.id})">
+      <div class="ta ${curIdx!==-1&&queue[curIdx]?.id===t.id?'p':''}">
+        ${curIdx!==-1&&queue[curIdx]?.id===t.id
+          ? '<div class="mbars"><div class="mb"></div><div class="mb"></div><div class="mb"></div><div class="mb"></div></div>'
+          : getEmoji(t.artist)}
+      </div>
+      <div class="ti-info">
+        <div class="ti-name">${esc(t.title)}</div>
+        <div class="ti-artist">${esc(t.artist)}</div>
+      </div>
+      ${t.duration?`<div class="ti-dur">${fmtTime(t.duration)}</div>`:''}
+      <button class="like-btn ${t.liked?'liked':''}" onclick="e(event);toggleLike(${t.id},${t.liked?0:1})" data-lid="${t.id}">
+        <svg viewBox="0 0 24 24" fill="${t.liked?'currentColor':'none'}" stroke="currentColor" stroke-width="2"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
+      </button>
+    </div>`).join('');
+}
+
+// ─── Tabs ─────────────────────────────────────────────────────────────────────
+function switchTab(tab) {
+  currentTab = tab;
+  ['all','liked','artists'].forEach(t => {
+    document.getElementById('tab-'+t).classList.toggle('active', t===tab);
+  });
+  document.getElementById('search-wrap').style.display = tab==='artists' ? 'none' : '';
+  if (tab==='all')     loadTracks();
+  if (tab==='liked')   loadLiked();
+  if (tab==='artists') loadArtists();
+}
+
+// ─── Playback ─────────────────────────────────────────────────────────────────
+function playAt(idxInList, fromLiked=0) {
+  const srcList = fromLiked
+    ? (JSON.parse(document.getElementById('tracks-cont').dataset.liked||'[]'))
+    : tracks;
+  if (shuffle) {
+    queue = shuffleArr([...tracks]);
+    const t = (fromLiked ? tracks.find(x=>x.id===srcList[idxInList]?.id) : tracks[idxInList]);
+    curIdx = queue.findIndex(x=>x.id===t?.id);
+    if (curIdx===-1) { queue.unshift(t); curIdx=0; }
+  } else {
+    queue = fromLiked ? [...tracks] : [...tracks];
+    const tid = fromLiked
+      ? (document.querySelectorAll('#tracks-cont .ti')[idxInList]?.id.replace('ti-',''))
+      : null;
+    if (tid) {
+      curIdx = queue.findIndex(x=>String(x.id)===tid);
+    } else {
+      queue = [...tracks];
+      curIdx = idxInList;
+    }
+  }
+  if (curIdx===-1) curIdx=0;
+  loadAndPlay();
+}
+
+function playArtistAll() {
+  if (!artistTracks.length) return;
+  queue = shuffle ? shuffleArr([...artistTracks]) : [...artistTracks];
+  curIdx = 0;
+  loadAndPlay();
+}
+
+function playArtistTrack(i) {
+  queue = [...artistTracks];
+  curIdx = i;
+  loadAndPlay();
+}
+
+function loadAndPlay() {
+  const t = queue[curIdx];
+  if (!t) return;
+  initAudio();
+  aud.src = `/api/stream/${encodeURIComponent(t.file_id)}?user_id=${UID}`;
+  aud.playbackRate = speed;
+  aud.play().then(()=>{ playing=true; updateUI(); recordPlay(t.id); }).catch(err=>{ console.error(err); showToast('Ошибка воспроизведения'); });
+}
+
+function togglePlay() {
+  if (curIdx===-1&&tracks.length) { playAt(0); return; }
+  if (aud.paused) { aud.play(); playing=true; }
+  else { aud.pause(); playing=false; }
+  updatePlayIco();
+}
+
+function nextT() {
+  if (!queue.length) return;
+  if (repeat===2) { aud.currentTime=0; aud.play(); return; }
+  curIdx = (curIdx+1) % queue.length;
+  loadAndPlay();
+}
+function prevT() {
+  if (aud.currentTime>3) { aud.currentTime=0; return; }
+  curIdx = (curIdx-1+queue.length) % queue.length;
+  loadAndPlay();
+}
+function shuffleAll() {
+  shuffle=true; queue=shuffleArr([...tracks]); curIdx=0;
+  document.getElementById('ps-shuf').classList.add('on');
+  loadAndPlay(); showToast('🔀 Перемешано!');
+}
+function toggleShuffle() {
+  shuffle=!shuffle;
+  document.getElementById('ps-shuf').classList.toggle('on',shuffle);
+  showToast(shuffle?'🔀 Случайный порядок':'По порядку');
+}
+function toggleRepeat() {
+  repeat=(repeat+1)%3;
+  document.getElementById('ps-rep').classList.toggle('on',repeat>0);
+  showToast(['Без повтора','🔁 Повторять всё','🔂 Один трек'][repeat]);
+}
+function cycleSpeed() {
+  const i=SPEEDS.indexOf(speed);
+  speed=SPEEDS[(i+1)%SPEEDS.length];
+  aud.playbackRate=speed;
+  document.getElementById('ps-spd-lbl').textContent=speed+'×';
+}
+
+// ─── Likes ────────────────────────────────────────────────────────────────────
+async function toggleLike(trackId, liked) {
+  await fetch('/api/like',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({user_id:UID,track_id:trackId,liked:!!liked})});
+  // Update local state
+  const t = tracks.find(x=>x.id===trackId);
+  if (t) t.liked = liked;
+  // Update button in list
+  const btn = document.querySelector(`.like-btn[data-lid="${trackId}"]`);
+  if (btn) {
+    btn.classList.toggle('liked', !!liked);
+    btn.querySelector('svg').setAttribute('fill', liked ? 'currentColor' : 'none');
+  }
+  // Update full player
+  if (queue[curIdx]?.id===trackId) updateLikeBtnPS(!!liked);
+  showToast(liked ? '❤️ Добавлено в избранное' : '💔 Убрано из избранного');
+}
+
+function toggleLikeCur() {
+  const t = queue[curIdx];
+  if (!t) return;
+  toggleLike(t.id, t.liked ? 0 : 1);
+}
+
+function updateLikeBtnPS(liked) {
+  const btn = document.getElementById('ps-like-btn');
+  btn.classList.toggle('liked', liked);
+  btn.querySelector('svg').setAttribute('fill', liked ? 'currentColor' : 'none');
+}
+
+// ─── Artist screen ────────────────────────────────────────────────────────────
+async function openArtist(artist) {
+  curArtist = artist;
+  const res = await fetch(`/api/tracks?user_id=${UID}&artist=${encodeURIComponent(artist)}&limit=500`);
+  const d = await res.json();
+  artistTracks = d.tracks || [];
+
+  document.getElementById('as-art').textContent  = getEmoji(artist);
+  document.getElementById('as-name').textContent  = artist;
+  document.getElementById('as-meta').textContent  = `${artistTracks.length} трек${plural(artistTracks.length)}`;
+  document.getElementById('as-tracks').innerHTML = artistTracks.map((t,i) => `
+    <div class="ti ${queue[curIdx]?.id===t.id?'playing':''}" onclick="playArtistTrack(${i})">
+      <div class="ta ${queue[curIdx]?.id===t.id?'p':''}">
+        ${queue[curIdx]?.id===t.id ? '<div class="mbars"><div class="mb"></div><div class="mb"></div><div class="mb"></div><div class="mb"></div></div>' : getEmoji(t.artist)}
+      </div>
+      <div class="ti-info">
+        <div class="ti-name">${esc(t.title)}</div>
+        <div class="ti-artist">${esc(t.artist)}</div>
+      </div>
+      ${t.duration?`<div class="ti-dur">${fmtTime(t.duration)}</div>`:''}
+      <button class="like-btn ${t.liked?'liked':''}" onclick="e(event);toggleLike(${t.id},${t.liked?0:1})" data-lid="${t.id}">
+        <svg viewBox="0 0 24 24" fill="${t.liked?'currentColor':'none'}" stroke="currentColor" stroke-width="2"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
+      </button>
+    </div>`).join('');
+
+  document.getElementById('artist-screen').classList.add('open');
+}
+function closeArtist() { document.getElementById('artist-screen').classList.remove('open'); }
+
+// ─── Audio events ─────────────────────────────────────────────────────────────
+aud.addEventListener('ended', () => { if(repeat===2){aud.currentTime=0;aud.play();}else nextT(); });
+aud.addEventListener('play',  () => { playing=true;  updatePlayIco(); document.getElementById('ps-art').classList.add('pl'); });
+aud.addEventListener('pause', () => { playing=false; updatePlayIco(); document.getElementById('ps-art').classList.remove('pl'); });
+aud.addEventListener('loadedmetadata', () => {
+  document.getElementById('ps-seek').max = aud.duration;
+  document.getElementById('ps-dur').textContent = fmtTime(Math.floor(aud.duration));
+});
+aud.addEventListener('timeupdate', () => {
+  if (seekDrag) return;
+  const cur=aud.currentTime, dur=aud.duration||1;
+  document.getElementById('ps-seek').value=cur;
+  document.getElementById('ps-cur').textContent=fmtTime(Math.floor(cur));
+  document.getElementById('npc-fill').style.width=(cur/dur*100)+'%';
+});
+function seekIn(v)  { seekDrag=true; document.getElementById('ps-cur').textContent=fmtTime(Math.floor(v)); }
+function seekCh(v)  { seekDrag=false; aud.currentTime=v; }
+
+// ─── Equalizer (Web Audio API) ────────────────────────────────────────────────
+function initAudio() {
+  if (audioCtx) return;
+  audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  analyser = audioCtx.createAnalyser();
+  analyser.fftSize = 256;
+  sourceNode = audioCtx.createMediaElementSource(aud);
+  sourceNode.connect(analyser);
+  analyser.connect(audioCtx.destination);
+  if (eqEnabled) drawEQ();
+}
+
+function toggleEQ() {
+  eqEnabled = !eqEnabled;
+  document.getElementById('ps-eq-btn').classList.toggle('on', eqEnabled);
+  document.getElementById('eq-canvas').style.display = eqEnabled ? 'block' : 'none';
+  if (eqEnabled) { initAudio(); drawEQ(); }
+  showToast(eqEnabled ? '🎨 Эквалайзер включён' : 'Эквалайзер выключен');
+}
+
+function drawEQ() {
+  if (!eqEnabled || !analyser) return;
+  const canvas = document.getElementById('eq-canvas');
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width  = canvas.offsetWidth;
+  const H = canvas.height = canvas.offsetHeight;
+  const buf = new Uint8Array(analyser.frequencyBinCount);
+
+  function frame() {
+    if (!eqEnabled) { ctx.clearRect(0,0,W,H); return; }
+    requestAnimationFrame(frame);
+    analyser.getByteFrequencyData(buf);
+    ctx.clearRect(0,0,W,H);
+
+    const bars = 40;
+    const barW = W / bars - 2;
+    const step = Math.floor(buf.length / bars);
+
+    const grad = ctx.createLinearGradient(0,H,0,0);
+    grad.addColorStop(0,  '#6c63ff');
+    grad.addColorStop(0.5,'#b06cff');
+    grad.addColorStop(1,  '#ff6cdc');
+
+    for (let i=0; i<bars; i++) {
+      let sum=0;
+      for (let j=0;j<step;j++) sum+=buf[i*step+j];
+      const avg = sum/step;
+      const h = (avg/255)*H;
+      const x = i*(barW+2);
+      ctx.fillStyle = grad;
+      // rounded top bar
+      ctx.beginPath();
+      ctx.roundRect(x, H-h, barW, Math.max(h,2), 2);
+      ctx.fill();
+    }
+  }
+  frame();
+}
+
+// ─── Full player screen ───────────────────────────────────────────────────────
+function openPS()  { document.getElementById('ps').classList.add('open'); tg?.BackButton?.show(); tg?.BackButton?.onClick(closePS); }
+function closePS() { document.getElementById('ps').classList.remove('open'); tg?.BackButton?.hide(); }
+
+function updateUI() {
+  const t = queue[curIdx];
+  if (!t) return;
+  document.getElementById('npb').classList.remove('hidden');
+  // mini bar
+  document.getElementById('npc-art').textContent     = getEmoji(t.artist);
+  document.getElementById('npc-title').textContent   = t.title;
+  document.getElementById('npc-art-txt').textContent = t.artist;
+  // full player
+  document.getElementById('ps-art').textContent    = getEmoji(t.artist);
+  document.getElementById('ps-title').textContent  = t.title;
+  document.getElementById('ps-artist').textContent = t.artist;
+  const srcs = {telegram:{c:'tg',l:'Telegram'},vk:{c:'vk',l:'ВКонтакте'},yandex:{c:'ym',l:'Яндекс'}};
+  const s=srcs[t.source]||srcs.telegram;
+  document.getElementById('ps-src-badge').innerHTML=`<span class="ps-src ${s.c}">${s.l}</span>`;
+  updateLikeBtnPS(!!t.liked);
+  updatePlayIco();
+  // re-render list to show playing state
+  if (currentTab==='all') renderTrackList(tracks,'tracks-cont');
+  else if (currentTab==='liked') {} // will reload
+}
+
+const PAUSE_SVG = `<svg id="ps-pico" viewBox="0 0 24 24" fill="currentColor"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>`;
+const PLAY_SVG  = `<svg id="ps-pico" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>`;
+const PAUSE_NPC = `<svg id="npc-pico" viewBox="0 0 24 24" fill="currentColor"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>`;
+const PLAY_NPC  = `<svg id="npc-pico" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>`;
+
+function updatePlayIco() {
+  document.getElementById('ps-pbtn').innerHTML  = playing ? PAUSE_SVG  : PLAY_SVG;
+  document.getElementById('npc-pbtn').innerHTML = playing ? PAUSE_NPC  : PLAY_NPC;
+}
+
+// ─── Context menu ─────────────────────────────────────────────────────────────
+function openCtx(tid) {
+  ctxTrackId=tid;
+  const t=tracks.find(x=>x.id===tid);
+  if(!t) return;
+  document.getElementById('ct-title').textContent  = t.title;
+  document.getElementById('ct-artist').textContent = t.artist;
+  const liked=!!t.liked;
+  document.getElementById('ct-like-ico').setAttribute('fill', liked?'currentColor':'none');
+  document.getElementById('ct-like-lbl').textContent = liked ? 'Убрать лайк' : 'Лайк ❤️';
+  document.getElementById('cto').classList.add('open');
+  document.getElementById('ctm').classList.add('open');
+}
+function openCtxCur() { if(queue[curIdx]) openCtx(queue[curIdx].id); }
+function closeCtx() { document.getElementById('cto').classList.remove('open'); document.getElementById('ctm').classList.remove('open'); }
+function ctPlay()   { const i=tracks.findIndex(x=>x.id===ctxTrackId); if(i!==-1){playAt(i);} closeCtx(); }
+function ctLike()   { const t=tracks.find(x=>x.id===ctxTrackId); if(t) toggleLike(t.id,t.liked?0:1); closeCtx(); }
+function ctArtist() { const t=tracks.find(x=>x.id===ctxTrackId); if(t){closeCtx();openArtist(t.artist);} }
+function ctShare()  { const t=tracks.find(x=>x.id===ctxTrackId); if(t) shareInfo(t); closeCtx(); }
+function ctDelete() {
+  closeCtx();
+  if (!confirm('Удалить трек из библиотеки?')) return;
+  fetch(`/api/tracks/${ctxTrackId}?user_id=${UID}`,{method:'DELETE'})
+    .then(()=>{ showToast('🗑 Трек удалён'); loadTracks(); })
+    .catch(()=>showToast('Ошибка удаления'));
+}
+
+// ─── Pages ────────────────────────────────────────────────────────────────────
+function goPage(id) {
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  const map={'pg-home':'ni-home','pg-recs':'ni-recs','pg-stats':'ni-stats','pg-sync':'ni-sync'};
+  document.querySelectorAll('.ni').forEach(n=>n.classList.remove('active'));
+  if(map[id]) document.getElementById(map[id]).classList.add('active');
+  if(id==='pg-stats') loadStats();
+  if(id==='pg-recs')  loadRecs();
+}
+
+// ─── Stats ────────────────────────────────────────────────────────────────────
+async function loadStats() {
+  const el=document.getElementById('stats-cont');
+  el.innerHTML='<div class="sk" style="height:100px;margin:16px 18px;border-radius:14px"></div>'.repeat(3);
+  try {
+    const d=await(await fetch(`/api/stats?user_id=${UID}`)).json();
+    const mx=d.topArtists[0]?.plays||1;
+    el.innerHTML=`
+      <div class="stats-grid">
+        <div class="scard"><div class="snum">${d.totalTracks}</div><div class="slabel">Треков</div></div>
+        <div class="scard"><div class="snum">${d.totalPlays}</div><div class="slabel">Прослушано</div></div>
+        <div class="scard"><div class="snum">${d.totalLiked}</div><div class="slabel">Лайков</div></div>
+      </div>
+      <div class="slbl">Топ исполнители</div>
+      <div style="padding:0 18px">
+      ${!d.topArtists.length?`<div class="empty" style="padding:30px"><div class="ico">🎧</div><p>Послушай музыку</p></div>`
+        :d.topArtists.map((a,i)=>`
+          <div class="abar">
+            <div class="arank">${i+1}</div>
+            <div class="abar-inner">
+              <div class="abar-name">${esc(a.artist)}</div>
+              <div class="abar-bg"><div class="abar-fill" style="width:${a.plays/mx*100}%"></div></div>
+            </div>
+            <div class="abar-count">${a.plays}×</div>
+          </div>`).join('')}
+      </div>
+      ${d.recentPlays.length?`
+        <div class="slbl" style="margin-top:14px">Недавно слушал</div>
+        <div>
+        ${d.recentPlays.slice(0,10).map(p=>`
+          <div class="ti">
+            <div class="ta">${getEmoji(p.artist)}</div>
+            <div class="ti-info"><div class="ti-name">${esc(p.title)}</div><div class="ti-artist">${esc(p.artist)}</div></div>
+            <div class="ti-dur">${timeAgo(p.played_at)}</div>
+          </div>`).join('')}
+        </div>`:''}
+    `;
+  } catch { el.innerHTML=`<div class="empty"><div class="ico">⚠️</div><p>Ошибка загрузки</p></div>`; }
+}
+
+// ─── Recs ─────────────────────────────────────────────────────────────────────
+async function loadRecs() {
+  const el=document.getElementById('recs-cont');
+  el.innerHTML='<div class="sk" style="height:55px;margin:8px 14px;border-radius:12px"></div>'.repeat(7);
+  try {
+    const d=await(await fetch(`/api/recommendations?user_id=${UID}`)).json();
+    if (!d.favorites.length && !d.liked_recently.length && !d.discover.length) {
+      el.innerHTML=`<div class="empty"><div class="ico">🎧</div><p>Послушай несколько треков — здесь появятся рекомендации специально для тебя!</p></div>`;
+      return;
+    }
+    let html='';
+    const section=(title,list)=>{
+      if(!list.length) return '';
+      return `<div class="slbl">${title}</div>${list.map((t,i)=>`
+        <div class="ti" onclick="playRec(${t.id})">
+          <div class="ta">${getEmoji(t.artist)}</div>
+          <div class="ti-info"><div class="ti-name">${esc(t.title)}</div><div class="ti-artist">${esc(t.artist)}</div></div>
+          ${t.duration?`<div class="ti-dur">${fmtTime(t.duration)}</div>`:''}
+          <button class="like-btn ${t.liked?'liked':''}" onclick="e(event);toggleLike(${t.id},${t.liked?0:1})" data-lid="${t.id}">
+            <svg viewBox="0 0 24 24" fill="${t.liked?'currentColor':'none'}" stroke="currentColor" stroke-width="2"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
+          </button>
+        </div>`).join('')}`;
+    };
+    html += section('❤️ Любимые треки',  d.favorites);
+    html += section('💜 Лайкнутое',       d.liked_recently);
+    html += section('✨ Открой заново',   d.discover);
+    el.innerHTML = html;
+  } catch { el.innerHTML=`<div class="empty"><div class="ico">⚠️</div><p>Ошибка загрузки</p></div>`; }
+}
+
+function playRec(trackId) {
+  const i=tracks.findIndex(t=>t.id===trackId);
+  if(i!==-1){ goPage('pg-home'); setTimeout(()=>playAt(i),80); }
+}
+
+// ─── API helpers ──────────────────────────────────────────────────────────────
+function recordPlay(trackId) {
+  fetch('/api/play',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({user_id:UID,track_id:trackId})}).catch(()=>{});
+}
+
+function openYandex() { showToast('Используй команду /sync в Telegram боте'); }
+
+function shareT() { if(queue[curIdx]) shareInfo(queue[curIdx]); }
+function shareInfo(t) {
+  const text=`🎵 ${t.artist} — ${t.title}`;
+  if(tg?.switchInlineQuery) tg.switchInlineQuery(text);
+  else if(navigator.share) navigator.share({title:t.title,text});
+  else { navigator.clipboard?.writeText(text); showToast('Скопировано!'); }
+}
+function ctShare() { const t=tracks.find(x=>x.id===ctxTrackId); if(t) shareInfo(t); closeCtx(); }
+
+// ─── Search ───────────────────────────────────────────────────────────────────
+let stimer;
+function onSearch(v){ clearTimeout(stimer); stimer=setTimeout(()=>loadTracks(v),280); }
+
+// ─── Ambient ──────────────────────────────────────────────────────────────────
+function startAmbient() {
+  const canvas=document.getElementById('amb');
+  const ctx=canvas.getContext('2d');
+  canvas.width=window.innerWidth; canvas.height=window.innerHeight;
+  const blobs=Array.from({length:5},(_,i)=>({
+    x:Math.random()*canvas.width, y:Math.random()*canvas.height,
+    r:120+Math.random()*180, vx:(Math.random()-.5)*.4, vy:(Math.random()-.5)*.4,
+    h:240+i*30,
+  }));
+  (function frame(){
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+    blobs.forEach(b=>{
+      const g=ctx.createRadialGradient(b.x,b.y,0,b.x,b.y,b.r);
+      g.addColorStop(0,`hsla(${b.h},80%,65%,.5)`);
+      g.addColorStop(1,`hsla(${b.h},80%,65%,0)`);
+      ctx.fillStyle=g;
+      ctx.beginPath(); ctx.arc(b.x,b.y,b.r,0,Math.PI*2); ctx.fill();
+      b.x+=b.vx; b.y+=b.vy;
+      if(b.x<0||b.x>canvas.width)  b.vx*=-1;
+      if(b.y<0||b.y>canvas.height) b.vy*=-1;
+    });
+    requestAnimationFrame(frame);
+  })();
+}
+
+// ─── Utils ────────────────────────────────────────────────────────────────────
+function fmtTime(s){ if(!s||isNaN(s)) return ''; const m=Math.floor(s/60); return `${m}:${String(s%60).padStart(2,'0')}`; }
+function fmtDur(s){ if(!s) return ''; const h=Math.floor(s/3600),m=Math.floor((s%3600)/60); return h?`${h}ч ${m}м`:`${m} мин`; }
+function esc(s){ return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function shuffleArr(a){ for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];} return a; }
+function timeAgo(ts){ const d=Date.now()/1000-ts; if(d<3600) return Math.floor(d/60)+'м'; if(d<86400) return Math.floor(d/3600)+'ч'; return Math.floor(d/86400)+'д'; }
+function plural(n){ if(n%10===1&&n%100!==11) return ''; if(n%10>=2&&n%10<=4&&(n%100<10||n%100>=20)) return 'а'; return 'ов'; }
+const EMOJIS=['🎸','🎹','🥁','🎺','🎻','🎤','🎷','🪗','🎙','🎼'];
+function getEmoji(s){ let h=0; for(const c of(s||'')) h=(h<<5)-h+c.charCodeAt(0); return EMOJIS[Math.abs(h)%EMOJIS.length]; }
+function e(ev){ ev.stopPropagation(); }
+let _tt;
+function showToast(m){ const el=document.getElementById('toast'); el.textContent=m; el.classList.add('on'); clearTimeout(_tt); _tt=setTimeout(()=>el.classList.remove('on'),2600); }
+
+// ─── Go ───────────────────────────────────────────────────────────────────────
+boot();
+</script>
+</body>
+</html>

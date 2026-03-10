@@ -168,6 +168,10 @@ app.get('/api/tracks', (req, res) => {
   res.json({ tracks, total });
 });
 
+app.get('/health', (req, res) => {
+  res.status(200).send('ok');
+});
+
 app.get('/api/artists', (req, res) => {
   const { user_id } = req.query;
   if (!user_id) return res.status(400).json({ error: 'user_id required' });
@@ -297,4 +301,6 @@ app.delete('/api/tracks/:id', (req, res) => {
 });
 
 app.get('/', (req, res) => res.sendFile(path.join(__dirname,'public','index.html')));
-app.listen(PORT, () => console.log(`🎵 TG Music on port ${PORT}`));
+app.listen(PORT, '0.0.0.0', () => {
+  console.log(`TG Music on port ${PORT}`);
+});
